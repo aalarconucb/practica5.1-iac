@@ -1,0 +1,110 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Laboratorio IaC - Version 2 (Escalada) con nuevas instancias, volumen extra y reglas HTTP"
+
+Resources:
+
+  MiVPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: VPC-Lab-IaC
+
+  MiSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref MiVPC
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: us-east-1a
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: Subnet-Lab-IaC
+
+  MiSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: "Permitir SSH y HTTP"   # <--- SG modificado
+      VpcId: !Ref MiVPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: 0.0.0.0/0
+
+        # NUEVA regla para HTTP (puerto 80) <---
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+
+      Tags:
+        - Key: Name
+          Value: SG-SSH-HTTP-Lab-IaC
+
+  MiInstanciaEC2:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t3.micro
+      ImageId: ami-0c02fb55956c7d316
+      SubnetId: !Ref MiSubnet
+      SecurityGroupIds:
+        - !Ref MiSecurityGroup
+      Tags:
+        - Key: Name
+          Value: EC2-Lab-IaC
+
+  MiVolumenEBS:
+    Type: AWS::EC2::Volume
+    Properties:
+      AvailabilityZone: us-east-1a
+      Size: 10
+      VolumeType: gp3
+      Tags:
+        - Key: Name
+          Value: EBS-Lab-IaC
+
+  AdjuntarVolumen:
+    Type: AWS::EC2::VolumeAttachment
+    Properties:
+      InstanceId: !Ref MiInstanciaEC2
+      VolumeId: !Ref MiVolumenEBS
+      Device: /dev/xvdf
+
+  # --------------------------------------------------------------
+  # NUEVA INSTANCIA — Requisito (6a)
+  # --------------------------------------------------------------
+  MiInstanciaEC2Secundaria:    # <--- NUEVO recurso
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t3.micro
+      ImageId: ami-0c02fb55956c7d316
+      SubnetId: !Ref MiSubnet
+      SecurityGroupIds:
+        - !Ref MiSecurityGroup
+      Tags:
+        - Key: Name
+          Value: EC2-Lab-IaC-Secundaria
+
+  # --------------------------------------------------------------
+  # SEGUNDO VOLUMEN — Requisito (6b)
+  # --------------------------------------------------------------
+  MiVolumenEBS2:                # <--- NUEVO recurso
+    Type: AWS::EC2::Volume
+    Properties:
+      AvailabilityZone: us-east-1a
+      Size: 20     # <--- volumen más grande para diferenciar
+      VolumeType: gp3
+      Tags:
+        - Key: Name
+          Value: EBS-Lab-IaC-2
+
+  AdjuntarVolumen2:             # <--- NUEVO recurso
+    Type: AWS::EC2::VolumeAttachment
+    Properties:
+      InstanceId: !Ref MiInstanciaEC2Secundaria
+      VolumeId: !Ref MiVolumenEBS2
+      Device: /dev/xvdg
